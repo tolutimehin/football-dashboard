@@ -34,6 +34,13 @@
   .day-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px;
            border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .day-h b { font-size: 15px; }
+  .day-h .rec { font-weight: 650; font-variant-numeric: tabular-nums; margin-left: 10px; }
+  .day-h .left { display: flex; align-items: center; }
+  details.day > summary { list-style: none; cursor: pointer; color: var(--ink); }
+  details.day > summary::-webkit-details-marker { display: none; }
+  details.day > summary .chev { display: inline-block; width: 14px; margin-right: 6px; color: var(--muted); transition: transform .15s; }
+  details.day[open] > summary .chev { transform: rotate(90deg); }
+  details.day:not([open]) > summary { border-bottom: 0; }
   .pick { display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 10px; padding: 9px 14px;
           border-bottom: 1px solid var(--line); align-items: start; }
   .pick:last-child { border-bottom: 0; }
@@ -148,15 +155,23 @@ function ticket(day, book) {
   return {legs, odds, lost, paid};
 }
 
-function dayCard(day) {
-  const won = day.picks.filter(p => p.status === "won").length;
-  const graded = day.picks.filter(p => p.status === "won" || p.status === "lost").length;
+const OPEN = new Set();  // which past days are expanded; survives the 60s refresh
+
+function dayCard(day, collapsible = false) {
+  const n = s => day.picks.filter(p => p.status === s).length;
+  const won = n("won"), lost = n("lost"), voids = n("void"), pend = n("pending");
+  const graded = won + lost;
   const t = ticket(day, "sb");
   let badge;
   if (!settled(day) && !graded) badge = `<span class="badge b-pending">upcoming · ticket @${t ? t.odds.toFixed(2) : "–"}</span>`;
-  else if (!settled(day)) badge = `<span class="badge b-pending">in progress · ${won}/${graded} so far</span>`;
-  else if (t && !t.lost) badge = `<span class="badge b-won">all landed @${t.paid.toFixed(2)}</span>`;
-  else badge = `<span class="badge b-lost">${won}/${graded} · ticket lost</span>`;
+  else if (!settled(day)) badge = `<span class="badge b-pending">in progress</span>`;
+  else if (t && !t.lost) badge = `<span class="badge b-won">ticket won @${t.paid.toFixed(2)}</span>`;
+  else badge = `<span class="badge b-lost">ticket lost</span>`;
+  // record in the header, e.g. "4W-0L", "3W-1L · 1V", "2W-0L · 2 to play"
+  let rec = graded || !pend ? `${won}W-${lost}L` : "";
+  if (voids) rec += ` · ${voids}V`;
+  if (pend && graded) rec += ` · ${pend} to play`;
+  const recCls = !graded ? "" : lost ? "neg" : "pos";
   const rows = day.picks.map(p => {
     const match = p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(p.home)} v ${esc(p.away)}</a>`
                          : `${esc(p.home)} v ${esc(p.away)}`;
@@ -170,7 +185,11 @@ function dayCard(day) {
       <div class="why">${esc(p.rationale)}${p.confidence ? ` (confidence ${p.confidence}/10)` : ""}</div>
     </div>`;
   }).join("");
-  return `<div class="day"><div class="day-h"><b>${fmtDate(day.date)}</b>${badge}</div>${rows}</div>`;
+  const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}</b>` +
+               `${rec ? `<span class="rec ${recCls}">${rec}</span>` : ""}</span>${badge}`;
+  if (!collapsible) return `<div class="day"><div class="day-h">${head}</div>${rows}</div>`;
+  return `<details class="day" data-date="${day.date}"${OPEN.has(day.date) ? " open" : ""}>` +
+         `<summary class="day-h">${head}</summary>${rows}</details>`;
 }
 
 function tiles(picks, days) {
@@ -193,12 +212,14 @@ function render() {
   // upcoming = days not fully settled from today on (tonight's picks for tomorrow land here)
   const upcoming = days.filter(d => d.date >= today && !settled(d));
   $("upcoming").innerHTML = upcoming.length
-    ? `<h2>Upcoming & live</h2>` + upcoming.map(dayCard).join("") : "";
+    ? `<h2>Upcoming & live</h2>` + upcoming.map(d => dayCard(d)).join("") : "";
 
   const past = days.filter(d => !upcoming.includes(d));
   const last7 = past.slice(-7);
   $("tiles7").innerHTML = tiles(last7.flatMap(d => d.picks), last7);
-  $("days7").innerHTML = last7.slice().reverse().map(dayCard).join("") || `<p class="muted">No results yet.</p>`;
+  $("days7").innerHTML = last7.slice().reverse().map(d => dayCard(d, true)).join("") || `<p class="muted">No results yet.</p>`;
+  $("days7").querySelectorAll("details.day").forEach(el => el.addEventListener("toggle", () =>
+    el.open ? OPEN.add(el.dataset.date) : OPEN.delete(el.dataset.date)));
   $("tilesAll").innerHTML = tiles(PICKS, days);
   simulate();
 }
