@@ -89,9 +89,19 @@
   <div class="tiles" id="tiles7"></div>
   <div id="days7" style="margin-top:12px"></div>
 
+  <h2>🏀 Basketball pilot</h2>
+  <p class="note" style="margin-top:-4px">Trial run: tracked here only, not posted to Telegram. Same idea as football,
+    with enough picks each day to reach combined odds of at least 2.0.</p>
+  <div id="bbUpcoming"></div>
+  <div class="tiles" id="bbTiles"></div>
+  <div id="bbDays" style="margin-top:12px"></div>
+
   <h2>Simulator</h2>
   <div class="sim">
     <div class="controls">
+      <label>Sport
+        <select id="sport"><option value="football">Football</option><option value="basketball">Basketball (pilot)</option></select>
+      </label>
       <label>Stake per day ($)<input id="stake" type="number" min="1" step="1" value="10"></label>
       <label>Last N days<input id="ndays" type="number" min="1" step="1" value="7"></label>
       <label>Bookmaker
@@ -115,7 +125,7 @@
     <div id="roll"></div>
   </div>
 
-  <h2>All time</h2>
+  <h2>All time (football)</h2>
   <div class="tiles" id="tilesAll"></div>
 
   <footer>
@@ -188,7 +198,8 @@ function dayCard(day, collapsible = false) {
   const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}</b>` +
                `${rec ? `<span class="rec ${recCls}">${rec}</span>` : ""}</span>${badge}`;
   if (!collapsible) return `<div class="day"><div class="day-h">${head}</div>${rows}</div>`;
-  return `<details class="day" data-date="${day.date}"${OPEN.has(day.date) ? " open" : ""}>` +
+  const key = day.key || day.date;
+  return `<details class="day" data-key="${esc(key)}"${OPEN.has(key) ? " open" : ""}>` +
          `<summary class="day-h">${head}</summary>${rows}</details>`;
 }
 
@@ -206,28 +217,38 @@ function tiles(picks, days) {
   ].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
 }
 
-function render() {
-  const days = byDay(PICKS);
+const ofSport = s => PICKS.filter(p => (p.sport || "football") === s);
+
+// one sport's upcoming cards + last-7 tiles + collapsible last-7 days
+function renderSport(sport, ids) {
+  const days = byDay(ofSport(sport)).map(d => ({...d, key: sport + ":" + d.date}));
   const today = new Date().toLocaleDateString("en-CA");
   // upcoming = days not fully settled from today on (tonight's picks for tomorrow land here)
   const upcoming = days.filter(d => d.date >= today && !settled(d));
-  $("upcoming").innerHTML = upcoming.length
-    ? `<h2>Upcoming & live</h2>` + upcoming.map(d => dayCard(d)).join("") : "";
+  $(ids.up).innerHTML = upcoming.length
+    ? (ids.upTitle ? `<h2>${ids.upTitle}</h2>` : "") + upcoming.map(d => dayCard(d)).join("") : "";
+  const last7 = days.filter(d => !upcoming.includes(d)).slice(-7);
+  $(ids.tiles).innerHTML = last7.length ? tiles(last7.flatMap(d => d.picks), last7) : "";
+  $(ids.days).innerHTML = last7.slice().reverse().map(d => dayCard(d, true)).join("") ||
+    (upcoming.length ? "" : `<p class="muted">${ids.empty}</p>`);
+  $(ids.days).querySelectorAll("details.day").forEach(el => el.addEventListener("toggle", () =>
+    el.open ? OPEN.add(el.dataset.key) : OPEN.delete(el.dataset.key)));
+  return days;
+}
 
-  const past = days.filter(d => !upcoming.includes(d));
-  const last7 = past.slice(-7);
-  $("tiles7").innerHTML = tiles(last7.flatMap(d => d.picks), last7);
-  $("days7").innerHTML = last7.slice().reverse().map(d => dayCard(d, true)).join("") || `<p class="muted">No results yet.</p>`;
-  $("days7").querySelectorAll("details.day").forEach(el => el.addEventListener("toggle", () =>
-    el.open ? OPEN.add(el.dataset.date) : OPEN.delete(el.dataset.date)));
-  $("tilesAll").innerHTML = tiles(PICKS, days);
+function render() {
+  const fb = renderSport("football", {up: "upcoming", upTitle: "Upcoming & live", tiles: "tiles7", days: "days7", empty: "No results yet."});
+  renderSport("basketball", {up: "bbUpcoming", tiles: "bbTiles", days: "bbDays",
+                             empty: "No basketball picks yet. They start with the next evening run."});
+  $("tilesAll").innerHTML = tiles(ofSport("football"), fb);
   simulate();
 }
 
 function simulate() {
   const stake = Math.max(0, +$("stake").value || 0);
   const book = $("book").value, mode = $("mode").value;
-  const all = byDay(PICKS).filter(settled);
+  const all = byDay(ofSport($("sport").value)).filter(settled);
+  if (!all.length) { $("range").textContent = "No settled days for this sport yet."; $("flat").innerHTML = $("roll").innerHTML = ""; return; }
   $("ndays").max = all.length;
   const n = Math.min(Math.max(1, +$("ndays").value || 1), all.length);
   const days = all.slice(-n);
@@ -313,7 +334,7 @@ async function load() {
     $("updated").textContent = "Couldn't load the data, retrying…";
   }
 }
-["stake", "ndays", "book", "mode", "restart"].forEach(id => $(id).addEventListener("input", simulate));
+["sport", "stake", "ndays", "book", "mode", "restart"].forEach(id => $(id).addEventListener("input", simulate));
 load();
 setInterval(load, 60000);
 </script>
