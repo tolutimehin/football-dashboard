@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Football picks</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1c2330; --muted: #6b7484; --line: #e3e6eb;
+    --won: #1f8a4c; --won-bg: #e6f4ec; --lost: #c0392b; --lost-bg: #fbeaea;
+    --pend: #9a6b00; --pend-bg: #fdf3dc; --void: #6b7484; --void-bg: #eef0f3; --accent: #2457c5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b2029; --ink: #e8ebf0; --muted: #98a1b0; --line: #2b313c;
+      --won: #4cc47e; --won-bg: #173226; --lost: #ff7a6b; --lost-bg: #3a1e1c;
+      --pend: #f0c25a; --pend-bg: #3a3017; --void: #98a1b0; --void-bg: #262b35; --accent: #7ea6ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 17px; margin: 28px 0 10px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile .k { font-size: 13px; color: var(--muted); }
+  .day { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+  .day-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px;
+           border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .day-h b { font-size: 15px; }
+  .pick { display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 10px; padding: 9px 14px;
+          border-bottom: 1px solid var(--line); align-items: start; }
+  .pick:last-child { border-bottom: 0; }
+  .icon { font-size: 16px; line-height: 22px; text-align: center; }
+  .match a { color: var(--ink); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+  .match a:hover { color: var(--accent); border-color: var(--accent); }
+  .odds { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .why { grid-column: 2 / 4; font-size: 13px; color: var(--muted); display: none; }
+  .pick.open .why { display: block; }
+  .pick { cursor: pointer; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+  .b-won { color: var(--won); background: var(--won-bg); }
+  .b-lost { color: var(--lost); background: var(--lost-bg); }
+  .b-pending { color: var(--pend); background: var(--pend-bg); }
+  .b-void { color: var(--void); background: var(--void-bg); }
+  .sim { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); gap: 4px; }
+  input, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+                  border-radius: 8px; padding: 6px 8px; min-width: 110px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { font: inherit; border: 0; background: transparent; color: var(--ink); padding: 6px 12px; cursor: pointer; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; font-size: 14px; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; }
+  .pos { color: var(--won); } .neg { color: var(--lost); }
+  .result-line { font-size: 18px; margin-top: 12px; }
+  .result-line b { font-variant-numeric: tabular-nums; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin-top: 10px; }
+  footer { margin-top: 36px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>⚽ Football picks</h1>
+    <span class="muted small" id="updated">loading…</span>
+  </header>
+
+  <section id="upcoming"></section>
+
+  <h2>Last 7 days</h2>
+  <div class="tiles" id="tiles7"></div>
+  <div id="days7" style="margin-top:12px"></div>
+
+  <h2>Simulator</h2>
+  <div class="sim">
+    <div class="controls">
+      <label>Stake per day ($)<input id="stake" type="number" min="1" step="1" value="10"></label>
+      <label>Last N days<input id="ndays" type="number" min="1" step="1" value="7"></label>
+      <label>Bookmaker
+        <select id="book"><option value="sb">SportyBet</option><option value="fd">FanDuel (priced picks only)</option></select>
+      </label>
+      <label>Daily bet
+        <select id="mode"><option value="acca">All picks on one ticket</option><option value="singles">Each pick separately</option></select>
+      </label>
+    </div>
+    <p class="note" id="range"></p>
+
+    <h3 style="font-size:15px;margin:16px 0 0">1. Same stake every day</h3>
+    <div id="flat"></div>
+
+    <h3 style="font-size:15px;margin:22px 0 0">2. Rollover (let it ride)</h3>
+    <div class="controls" style="margin-top:8px">
+      <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)">
+        <input id="restart" type="checkbox" style="min-width:0"> Start again with a fresh stake after a loss
+      </label>
+    </div>
+    <div id="roll"></div>
+  </div>
+
+  <h2>All time</h2>
+  <div class="tiles" id="tilesAll"></div>
+
+  <footer>
+    Predictions only, not betting advice. Settled days only in the simulator. A void pick counts as odds 1.00.
+    Tap a pick to see why it was chosen. Data updates when picks are made and as games are graded.
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = v => (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const signed = v => (v > 0 ? "+" : "") + money(v);
+const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+const american = d => !d ? "" : d >= 2 ? "+" + Math.round((d - 1) * 100) : String(Math.round(-100 / (d - 1)));
+const ICON = {won: "✅", lost: "❌", pending: "⏳", void: "➖"};
+const fmtDate = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"});
+const localKick = (d, t) => t ? new Date(`${d}T${t}:00Z`).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}) : "";
+
+let PICKS = [];
+
+function byDay(picks) {
+  const m = new Map();
+  for (const p of picks) { if (!m.has(p.date)) m.set(p.date, []); m.get(p.date).push(p); }
+  return [...m.entries()].map(([date, ps]) => ({date, picks: ps}));
+}
+const settled = d => d.picks.every(p => p.status !== "pending");
+
+// one day's ticket at a book: legs used, combined odds, outcome
+function ticket(day, book) {
+  const legs = day.picks.filter(p => book === "sb" ? p.odds : p.fd_odds);
+  if (!legs.length) return null;
+  const price = p => book === "sb" ? p.odds : p.fd_odds;
+  const lost = legs.some(p => p.status === "lost");
+  const odds = legs.reduce((a, p) => a * price(p), 1);
+  const paid = legs.reduce((a, p) => a * (p.status === "won" ? price(p) : 1), 1);
+  return {legs, odds, lost, paid};
+}
+
+function dayCard(day) {
+  const won = day.picks.filter(p => p.status === "won").length;
+  const graded = day.picks.filter(p => p.status === "won" || p.status === "lost").length;
+  const t = ticket(day, "sb");
+  let badge;
+  if (!settled(day) && !graded) badge = `<span class="badge b-pending">upcoming · ticket @${t ? t.odds.toFixed(2) : "–"}</span>`;
+  else if (!settled(day)) badge = `<span class="badge b-pending">in progress · ${won}/${graded} so far</span>`;
+  else if (t && !t.lost) badge = `<span class="badge b-won">all landed @${t.paid.toFixed(2)}</span>`;
+  else badge = `<span class="badge b-lost">${won}/${graded} · ticket lost</span>`;
+  const rows = day.picks.map(p => {
+    const match = p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(p.home)} v ${esc(p.away)}</a>`
+                         : `${esc(p.home)} v ${esc(p.away)}`;
+    const fd = p.fd_odds ? `<div class="small muted">FD ${american(p.fd_odds)}</div>` : "";
+    const sc = p.score ? ` · <b>${esc(p.score)}</b>` : "";
+    return `<div class="pick" onclick="this.classList.toggle('open')">
+      <div class="icon">${ICON[p.status] || ""}</div>
+      <div><div class="match">${match}</div>
+           <div class="small muted">${esc(p.pick)} · ${esc(p.league)} · ${localKick(p.date, p.kickoff_utc)}${sc}</div></div>
+      <div class="odds">${p.odds.toFixed(2)}${fd}</div>
+      <div class="why">${esc(p.rationale)}${p.confidence ? ` (confidence ${p.confidence}/10)` : ""}</div>
+    </div>`;
+  }).join("");
+  return `<div class="day"><div class="day-h"><b>${fmtDate(day.date)}</b>${badge}</div>${rows}</div>`;
+}
+
+function tiles(picks, days) {
+  const g = picks.filter(p => p.status === "won" || p.status === "lost");
+  const w = g.filter(p => p.status === "won").length;
+  const profit = g.reduce((a, p) => a + (p.status === "won" ? p.odds - 1 : -1), 0);
+  const sd = days.filter(settled);
+  const landed = sd.filter(d => { const t = ticket(d, "sb"); return t && !t.lost; }).length;
+  return [
+    [`${w}/${g.length}`, "picks won"],
+    [g.length ? Math.round(100 * w / g.length) + "%" : "–", "hit rate"],
+    [`${landed}/${sd.length}`, "days all picks landed"],
+    [(profit >= 0 ? "+" : "") + profit.toFixed(2) + "u", "profit, 1 unit per pick (SportyBet)"],
+  ].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+}
+
+function render() {
+  const days = byDay(PICKS);
+  const today = new Date().toLocaleDateString("en-CA");
+  // upcoming = days not fully settled from today on (tonight's picks for tomorrow land here)
+  const upcoming = days.filter(d => d.date >= today && !settled(d));
+  $("upcoming").innerHTML = upcoming.length
+    ? `<h2>Upcoming & live</h2>` + upcoming.map(dayCard).join("") : "";
+
+  const past = days.filter(d => !upcoming.includes(d));
+  const last7 = past.slice(-7);
+  $("tiles7").innerHTML = tiles(last7.flatMap(d => d.picks), last7);
+  $("days7").innerHTML = last7.slice().reverse().map(dayCard).join("") || `<p class="muted">No results yet.</p>`;
+  $("tilesAll").innerHTML = tiles(PICKS, days);
+  simulate();
+}
+
+function simulate() {
+  const stake = Math.max(0, +$("stake").value || 0);
+  const book = $("book").value, mode = $("mode").value;
+  const all = byDay(PICKS).filter(settled);
+  $("ndays").max = all.length;
+  const n = Math.min(Math.max(1, +$("ndays").value || 1), all.length);
+  const days = all.slice(-n);
+  if (!days.length) { $("flat").innerHTML = $("roll").innerHTML = ""; return; }
+  $("range").textContent = `${days.length} settled day${days.length > 1 ? "s" : ""}: ${fmtDate(days[0].date)} to ${fmtDate(days.at(-1).date)}` +
+    (n < (+$("ndays").value || 0) ? ` (only ${all.length} settled days exist so far)` : "");
+
+  // 1. flat stake
+  let staked = 0, back = 0; const rows = [];
+  for (const d of days) {
+    if (mode === "acca") {
+      const t = ticket(d, book);
+      if (!t) { rows.push([d.date, "no priced picks", 0, 0]); continue; }
+      const ret = t.lost ? 0 : stake * t.paid;
+      staked += stake; back += ret;
+      rows.push([d.date, `${t.legs.length} picks @${t.odds.toFixed(2)} ${t.lost ? "❌" : "✅"}`, stake, ret]);
+    } else {
+      let s = 0, r = 0, w = 0, n = 0;
+      for (const p of d.picks) {
+        const o = book === "sb" ? p.odds : p.fd_odds;
+        if (!o) continue;
+        s += stake; n++;
+        if (p.status === "won") { r += stake * o; w++; } else if (p.status === "void") r += stake;
+      }
+      staked += s; back += r;
+      rows.push([d.date, n ? `${w}/${n} won` : "no priced picks", s, r]);
+    }
+  }
+  const profit = back - staked;
+  $("flat").innerHTML = `
+    <div class="result-line">Staked <b>${money(staked)}</b>, got back <b>${money(back)}</b>:
+      <b class="${cls(profit)}">${signed(profit)}</b>${staked ? ` <span class="muted small">(${(100 * profit / staked).toFixed(1)}% ROI)</span>` : ""}</div>
+    <p class="note">${mode === "acca" ? `${money(stake)} on one ticket with all of the day's picks.` : `${money(stake)} on each pick as its own bet.`}</p>
+    <details><summary>Day by day</summary><table>
+      <tr><th>Day</th><th>Bet</th><th>Staked</th><th>Returned</th><th>Profit</th></tr>
+      ${rows.map(([d, b, s, r]) => `<tr><td>${fmtDate(d)}</td><td>${b}</td><td>${money(s)}</td><td>${money(r)}</td><td class="${cls(r - s)}">${signed(r - s)}</td></tr>`).join("")}
+    </table></details>`;
+
+  // 2. rollover: whole bankroll onto each day's ticket (always the all-picks ticket)
+  const restart = $("restart").checked;
+  let bank = stake, invested = stake, busts = 0; const rr = [];
+  for (const d of days) {
+    const t = ticket(d, book);
+    if (!t) { rr.push([d.date, "no priced picks", bank, bank]); continue; }
+    if (bank === 0) {
+      if (!restart) { rr.push([d.date, "out (busted)", 0, 0]); continue; }
+      bank = stake; invested += stake;
+    }
+    const before = bank;
+    bank = t.lost ? 0 : bank * t.paid;
+    if (t.lost) busts++;
+    rr.push([d.date, `@${t.odds.toFixed(2)} ${t.lost ? "❌" : "✅"}`, before, bank]);
+  }
+  const rp = bank - invested;
+  const bustDay = rr.find(r => r[1].includes("❌"));
+  let headline;
+  if (!restart && busts) headline = `Started with <b>${money(stake)}</b> and lost it all on <b>${fmtDate(bustDay[0])}</b>: <b class="neg">${signed(-stake)}</b>`;
+  else headline = `Put in <b>${money(invested)}</b>, ended with <b>${money(bank)}</b>: <b class="${cls(rp)}">${signed(rp)}</b>`;
+  // best run: most recent unbroken streak of landed tickets
+  let streak = 0, mult = 1;
+  for (let i = days.length - 1; i >= 0; i--) { const t = ticket(days[i], book); if (!t) continue; if (t.lost) break; streak++; mult *= t.paid; }
+  $("roll").innerHTML = `
+    <div class="result-line">${headline}</div>
+    <p class="note">The whole balance goes onto each day's full ticket. One losing ticket wipes the balance${restart ? ", then a fresh " + money(stake) + " goes in" : ""}.
+      ${busts ? `Tickets lost in this window: ${busts}.` : "No tickets lost in this window."}
+      ${streak ? `Current run: ${streak} day${streak > 1 ? "s" : ""} in a row, turning ${money(stake)} into ${money(stake * mult)}.` : ""}</p>
+    <details><summary>Day by day</summary><table>
+      <tr><th>Day</th><th>Ticket</th><th>Balance before</th><th>Balance after</th></tr>
+      ${rr.map(([d, b, s, a]) => `<tr><td>${fmtDate(d)}</td><td>${b}</td><td>${money(s)}</td><td class="${cls(a - s)}">${money(a)}</td></tr>`).join("")}
+    </table></details>`;
+}
+
+async function load() {
+  try {
+    // relative path: works on GitHub Pages (static data.json) and on the local server (dashboard.py serves it)
+    const r = await fetch("data.json?t=" + Date.now(), {cache: "no-store"});
+    const j = await r.json();
+    PICKS = j.picks;
+    const g = new Date(j.generated);
+    $("updated").textContent = "Data as of " + g.toLocaleString(undefined, {weekday: "short", hour: "numeric", minute: "2-digit"});
+    render();
+  } catch (e) {
+    $("updated").textContent = "Couldn't load the data, retrying…";
+  }
+}
+["stake", "ndays", "book", "mode", "restart"].forEach(id => $(id).addEventListener("input", simulate));
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
