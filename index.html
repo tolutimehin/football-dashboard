@@ -73,15 +73,23 @@
   .result-line b { font-variant-numeric: tabular-nums; }
   .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
   details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin-top: 10px; }
+  nav { display: flex; gap: 6px; margin: 2px 0 6px; }
+  nav a { font-size: 14px; text-decoration: none; color: var(--muted); padding: 5px 12px; border: 1px solid var(--line);
+          border-radius: 99px; background: var(--card); }
+  nav a.on { color: #fff; background: var(--accent); border-color: var(--accent); }
   footer { margin-top: 36px; font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
 <main>
+  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a></nav>
   <header>
-    <h1>⚽ Football picks</h1>
+    <h1 id="title">⚽ Football picks</h1>
     <span class="muted small" id="updated">loading…</span>
   </header>
+
+  <p class="note" id="pilotNote" hidden>Trial run: tracked here only, not posted to Telegram. Enough picks each day
+    to reach combined odds of at least 2.0 (winner, handicap or total points, all including overtime).</p>
 
   <section id="upcoming"></section>
 
@@ -89,19 +97,9 @@
   <div class="tiles" id="tiles7"></div>
   <div id="days7" style="margin-top:12px"></div>
 
-  <h2>🏀 Basketball pilot</h2>
-  <p class="note" style="margin-top:-4px">Trial run: tracked here only, not posted to Telegram. Same idea as football,
-    with enough picks each day to reach combined odds of at least 2.0.</p>
-  <div id="bbUpcoming"></div>
-  <div class="tiles" id="bbTiles"></div>
-  <div id="bbDays" style="margin-top:12px"></div>
-
   <h2>Simulator</h2>
   <div class="sim">
     <div class="controls">
-      <label>Sport
-        <select id="sport"><option value="football">Football</option><option value="basketball">Basketball (pilot)</option></select>
-      </label>
       <label>Stake per day ($)<input id="stake" type="number" min="1" step="1" value="10"></label>
       <label>Last N days<input id="ndays" type="number" min="1" step="1" value="7"></label>
       <label>Bookmaker
@@ -125,7 +123,7 @@
     <div id="roll"></div>
   </div>
 
-  <h2>All time (football)</h2>
+  <h2>All time</h2>
   <div class="tiles" id="tilesAll"></div>
 
   <footer>
@@ -146,6 +144,14 @@ const fmtDate = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, {we
 const localKick = (d, t) => t ? new Date(`${d}T${t}:00Z`).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}) : "";
 
 let PICKS = [];
+// one page per sport: index.html = football, basketball.html = the basketball pilot (same file, published twice)
+const SPORT = /basketball(\.html)?$/.test(location.pathname) ? "basketball" : "football";
+if (SPORT === "basketball") {
+  document.title = "Basketball picks (pilot)";
+  $("title").textContent = "🏀 Basketball picks";
+  $("pilotNote").hidden = false;
+}
+$(SPORT === "basketball" ? "navBb" : "navFb").classList.add("on");
 
 function byDay(picks) {
   const m = new Map();
@@ -237,17 +243,16 @@ function renderSport(sport, ids) {
 }
 
 function render() {
-  const fb = renderSport("football", {up: "upcoming", upTitle: "Upcoming & live", tiles: "tiles7", days: "days7", empty: "No results yet."});
-  renderSport("basketball", {up: "bbUpcoming", tiles: "bbTiles", days: "bbDays",
-                             empty: "No basketball picks yet. They start with the next evening run."});
-  $("tilesAll").innerHTML = tiles(ofSport("football"), fb);
+  const days = renderSport(SPORT, {up: "upcoming", upTitle: "Upcoming & live", tiles: "tiles7", days: "days7",
+    empty: SPORT === "basketball" ? "No basketball picks yet. They start with the next evening run." : "No results yet."});
+  $("tilesAll").innerHTML = days.length ? tiles(ofSport(SPORT), days) : "";
   simulate();
 }
 
 function simulate() {
   const stake = Math.max(0, +$("stake").value || 0);
   const book = $("book").value, mode = $("mode").value;
-  const all = byDay(ofSport($("sport").value)).filter(settled);
+  const all = byDay(ofSport(SPORT)).filter(settled);
   if (!all.length) { $("range").textContent = "No settled days for this sport yet."; $("flat").innerHTML = $("roll").innerHTML = ""; return; }
   $("ndays").max = all.length;
   const n = Math.min(Math.max(1, +$("ndays").value || 1), all.length);
@@ -334,7 +339,7 @@ async function load() {
     $("updated").textContent = "Couldn't load the data, retrying…";
   }
 }
-["sport", "stake", "ndays", "book", "mode", "restart"].forEach(id => $(id).addEventListener("input", simulate));
+["stake", "ndays", "book", "mode", "restart"].forEach(id => $(id).addEventListener("input", simulate));
 load();
 setInterval(load, 60000);
 </script>
