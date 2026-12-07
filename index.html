@@ -105,7 +105,7 @@
       <label>Stake per day ($)<input id="stake" type="number" min="1" step="1" value="10"></label>
       <label>Last N days<input id="ndays" type="number" min="1" step="1" value="7"></label>
       <label>Bookmaker
-        <select id="book"><option value="sb">SportyBet</option><option value="fd">FanDuel (priced picks only)</option></select>
+        <select id="book"><option value="sb">SportyBet</option><option value="fd">FanDuel (priced picks only)</option><option value="bv">Bovada (priced picks only)</option></select>
       </label>
       <label>Daily bet
         <select id="mode"><option value="acca">All picks on one ticket</option><option value="singles">Each pick separately</option></select>
@@ -163,10 +163,12 @@ function byDay(picks) {
 const settled = d => d.picks.every(p => p.status !== "pending");
 
 // one day's ticket at a book: legs used, combined odds, outcome
+const bookOdds = (p, book) => ({sb: p.odds, fd: p.fd_odds, bv: p.bv_odds})[book];
+
 function ticket(day, book) {
-  const legs = day.picks.filter(p => book === "sb" ? p.odds : p.fd_odds);
+  const legs = day.picks.filter(p => bookOdds(p, book));
   if (!legs.length) return null;
-  const price = p => book === "sb" ? p.odds : p.fd_odds;
+  const price = p => bookOdds(p, book);
   const lost = legs.some(p => p.status === "lost");
   const odds = legs.reduce((a, p) => a * price(p), 1);
   const paid = legs.reduce((a, p) => a * (p.status === "won" ? price(p) : 1), 1);
@@ -193,7 +195,8 @@ function dayCard(day, collapsible = false) {
   const rows = day.picks.map(p => {
     const match = p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(p.home)} v ${esc(p.away)}</a>`
                          : `${esc(p.home)} v ${esc(p.away)}`;
-    const fd = p.fd_odds ? `<div class="small muted">FD ${american(p.fd_odds)}</div>` : "";
+    const fd = (p.fd_odds ? `<div class="small muted">FD ${american(p.fd_odds)}</div>` : "") +
+               (p.bv_odds ? `<div class="small muted">BV ${p.bv_odds.toFixed(2)}</div>` : "");
     const sc = p.score ? ` · <b>${esc(p.score)}</b>` : "";
     const bv = p.bv_link ? ` · <a class="book" href="${esc(p.bv_link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Bovada</a>` : "";
     return `<div class="pick" onclick="this.classList.toggle('open')">
@@ -276,7 +279,7 @@ function simulate() {
     } else {
       let s = 0, r = 0, w = 0, n = 0;
       for (const p of d.picks) {
-        const o = book === "sb" ? p.odds : p.fd_odds;
+        const o = bookOdds(p, book);
         if (!o) continue;
         s += stake; n++;
         if (p.status === "won") { r += stake * o; w++; } else if (p.status === "void") r += stake;
