@@ -47,6 +47,8 @@
   .icon { font-size: 16px; line-height: 22px; text-align: center; }
   .match a { color: var(--ink); text-decoration: none; border-bottom: 1px dotted var(--muted); }
   .match a:hover { color: var(--accent); border-color: var(--accent); }
+  a.book { color: var(--accent); text-decoration: none; }
+  a.book:hover { text-decoration: underline; }
   .odds { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .why { grid-column: 2 / 4; font-size: 13px; color: var(--muted); display: none; }
   .pick.open .why { display: block; }
@@ -193,10 +195,11 @@ function dayCard(day, collapsible = false) {
                          : `${esc(p.home)} v ${esc(p.away)}`;
     const fd = p.fd_odds ? `<div class="small muted">FD ${american(p.fd_odds)}</div>` : "";
     const sc = p.score ? ` · <b>${esc(p.score)}</b>` : "";
+    const bv = p.bv_link ? ` · <a class="book" href="${esc(p.bv_link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Bovada</a>` : "";
     return `<div class="pick" onclick="this.classList.toggle('open')">
       <div class="icon">${ICON[p.status] || ""}</div>
       <div><div class="match">${match}</div>
-           <div class="small muted">${esc(p.pick)} · ${esc(p.league)} · ${localKick(p.date, p.kickoff_utc)}${sc}</div></div>
+           <div class="small muted">${esc(p.pick)} · ${esc(p.league)} · ${localKick(p.date, p.kickoff_utc)}${sc}${bv}</div></div>
       <div class="odds">${p.odds.toFixed(2)}${fd}</div>
       <div class="why">${esc(p.rationale)}${p.confidence ? ` (confidence ${p.confidence}/10)` : ""}</div>
     </div>`;
