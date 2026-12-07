@@ -182,10 +182,14 @@ function dayCard(day, collapsible = false) {
   const won = n("won"), lost = n("lost"), voids = n("void"), pend = n("pending");
   const graded = won + lost;
   const t = ticket(day, "sb");
+  // Bovada's price for the same ticket (only the picks Bovada priced; "3/4" when some weren't)
+  const b = ticket(day, "bv");
+  const bvOdds = b ? (settled(day) && !b.lost ? b.paid : b.odds) : null;
+  const bv = b ? ` · Bovada @${bvOdds.toFixed(2)}${b.legs.length < day.picks.length ? ` (${b.legs.length}/${day.picks.length})` : ""}` : "";
   let badge;
-  if (!settled(day) && !graded) badge = `<span class="badge b-pending">upcoming · ticket @${t ? t.odds.toFixed(2) : "–"}</span>`;
-  else if (!settled(day)) badge = `<span class="badge b-pending">in progress</span>`;
-  else if (t && !t.lost) badge = `<span class="badge b-won">ticket won @${t.paid.toFixed(2)}</span>`;
+  if (!settled(day) && !graded) badge = `<span class="badge b-pending">upcoming · ticket @${t ? t.odds.toFixed(2) : "–"}${bv}</span>`;
+  else if (!settled(day)) badge = `<span class="badge b-pending">in progress · ticket @${t ? t.odds.toFixed(2) : "–"}${bv}</span>`;
+  else if (t && !t.lost) badge = `<span class="badge b-won">ticket won @${t.paid.toFixed(2)}${bv}</span>`;
   else badge = `<span class="badge b-lost">ticket lost</span>`;
   // record in the header, e.g. "4W-0L", "3W-1L · 1V", "2W-0L · 2 to play"
   let rec = graded || !pend ? `${won}W-${lost}L` : "";
