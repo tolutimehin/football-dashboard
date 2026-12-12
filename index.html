@@ -49,6 +49,8 @@
   .match a:hover { color: var(--accent); border-color: var(--accent); }
   a.book { color: var(--accent); text-decoration: none; }
   a.book:hover { text-decoration: underline; }
+  .stretch-h { display: flex; justify-content: space-between; align-items: center; padding: 7px 14px;
+               background: var(--bg); border-top: 1px dashed var(--line); border-bottom: 1px solid var(--line); color: var(--muted); }
   .odds { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .why { grid-column: 2 / 4; font-size: 13px; color: var(--muted); display: none; }
   .pick.open .why { display: block; }
@@ -84,7 +86,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a></nav>
+  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="corners.html" id="navCo">🚩 Corners (pilot)</a></nav>
   <header>
     <h1 id="title">⚽ Football picks</h1>
     <span class="muted small" id="updated">loading…</span>
@@ -147,26 +149,42 @@ const localKick = (d, t) => t ? new Date(`${d}T${t}:00Z`).toLocaleTimeString(und
 
 let PICKS = [];
 // one page per sport: index.html = football, basketball.html = the basketball pilot (same file, published twice)
-const SPORT = /basketball(\.html)?$/.test(location.pathname) ? "basketball" : "football";
+const SPORT = /basketball(\.html)?$/.test(location.pathname) ? "basketball"
+            : /corners(\.html)?$/.test(location.pathname) ? "corners" : "football";
 if (SPORT === "basketball") {
   document.title = "Basketball picks (pilot)";
   $("title").textContent = "🏀 Basketball picks";
   $("pilotNote").hidden = false;
 }
-$(SPORT === "basketball" ? "navBb" : "navFb").classList.add("on");
+if (SPORT === "corners") {
+  document.title = "Corners picks (pilot)";
+  $("title").textContent = "🚩 Corners picks";
+  $("pilotNote").textContent = "Trial run since Dec 12: tracked here only, not posted to Telegram. One or two corner picks a day " +
+    "(total corners, a team's corners, or most corners) from the big leagues, graded on SofaScore's corner counts.";
+  $("pilotNote").hidden = false;
+}
+$({basketball: "navBb", corners: "navCo"}[SPORT] || "navFb").classList.add("on");
+if (SPORT === "football") $("mode").insertAdjacentHTML("beforeend",
+  '<option value="stretch">Stretch ticket (~3.0, test since Dec 12)</option>');
+
+// stretch legs: extra football picks that, with the day's main picks, make a quiet ~3.0 ticket
+const stretchLegs = date => PICKS.filter(p => p.date === date && (p.sport || "football") === "football" && p.ticket === "stretch");
 
 function byDay(picks) {
   const m = new Map();
   for (const p of picks) { if (!m.has(p.date)) m.set(p.date, []); m.get(p.date).push(p); }
-  return [...m.entries()].map(([date, ps]) => ({date, picks: ps}));
+  return [...m.entries()].map(([date, ps]) => ({date, picks: ps,
+    stretch: (ps[0].sport || "football") === "football" ? stretchLegs(date) : []}));
 }
 const settled = d => d.picks.every(p => p.status !== "pending");
+const settledAll = d => settled(d) && (d.stretch || []).every(p => p.status !== "pending");
 
 // one day's ticket at a book: legs used, combined odds, outcome
 const bookOdds = (p, book) => ({sb: p.odds, fd: p.fd_odds, bv: p.bv_odds})[book];
 
-function ticket(day, book) {
-  const legs = day.picks.filter(p => bookOdds(p, book));
+function ticket(day, book, stretch = false) {
+  if (stretch && !day.stretch.length) return null;
+  const legs = (stretch ? day.picks.concat(day.stretch) : day.picks).filter(p => bookOdds(p, book));
   if (!legs.length) return null;
   const price = p => bookOdds(p, book);
   const lost = legs.some(p => p.status === "lost");
@@ -196,7 +214,7 @@ function dayCard(day, collapsible = false) {
   if (voids) rec += ` · ${voids}V`;
   if (pend && graded) rec += ` · ${pend} to play`;
   const recCls = !graded ? "" : lost ? "neg" : "pos";
-  const rows = day.picks.map(p => {
+  const pickRow = p => {
     const match = p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(p.home)} v ${esc(p.away)}</a>`
                          : `${esc(p.home)} v ${esc(p.away)}`;
     const fd = (p.fd_odds ? `<div class="small muted">FD ${american(p.fd_odds)}</div>` : "") +
@@ -210,7 +228,18 @@ function dayCard(day, collapsible = false) {
       <div class="odds">${p.odds.toFixed(2)}${fd}</div>
       <div class="why">${esc(p.rationale)}${p.confidence ? ` (confidence ${p.confidence}/10)` : ""}</div>
     </div>`;
-  }).join("");
+  };
+  let rows = day.picks.map(pickRow).join("");
+  // stretch ticket (football only): the main picks + 1-2 extra legs, aiming for about 3.0 combined
+  const st = ticket(day, "sb", true);
+  if (st) {
+    const done = settledAll(day);
+    const stBadge = st.lost ? `<span class="badge b-lost">lost</span>`
+      : done ? `<span class="badge b-won">won @${st.paid.toFixed(2)}</span>`
+      : `<span class="badge b-pending">@${st.odds.toFixed(2)}</span>`;
+    rows += `<div class="stretch-h small"><span>Stretch ticket test: the picks above + ${day.stretch.length} more</span>${stBadge}</div>` +
+            day.stretch.map(pickRow).join("");
+  }
   const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}</b>` +
                `${rec ? `<span class="rec ${recCls}">${rec}</span>` : ""}</span>${badge}`;
   if (!collapsible) return `<div class="day"><div class="day-h">${head}</div>${rows}</div>`;
@@ -233,7 +262,7 @@ function tiles(picks, days) {
   ].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
 }
 
-const ofSport = s => PICKS.filter(p => (p.sport || "football") === s);
+const ofSport = s => PICKS.filter(p => (p.sport || "football") === s && (p.ticket || "main") === "main");
 
 // one sport's upcoming cards + last-7 tiles + collapsible last-7 days
 function renderSport(sport, ids) {
@@ -254,7 +283,7 @@ function renderSport(sport, ids) {
 
 function render() {
   const days = renderSport(SPORT, {up: "upcoming", upTitle: "Upcoming & live", tiles: "tiles7", days: "days7",
-    empty: SPORT === "basketball" ? "No basketball picks yet. They start with the next evening run." : "No results yet."});
+    empty: SPORT === "football" ? "No results yet." : `No ${SPORT} picks yet. They start with the next evening run.`});
   $("tilesAll").innerHTML = days.length ? tiles(ofSport(SPORT), days) : "";
   simulate();
 }
@@ -262,7 +291,8 @@ function render() {
 function simulate() {
   const stake = Math.max(0, +$("stake").value || 0);
   const book = $("book").value, mode = $("mode").value;
-  const all = byDay(ofSport(SPORT)).filter(settled);
+  const stretch = mode === "stretch";
+  const all = byDay(ofSport(SPORT)).filter(d => stretch ? d.stretch.length && settledAll(d) : settled(d));
   if (!all.length) { $("range").textContent = "No settled days for this sport yet."; $("flat").innerHTML = $("roll").innerHTML = ""; return; }
   $("ndays").max = all.length;
   const n = Math.min(Math.max(1, +$("ndays").value || 1), all.length);
@@ -274,8 +304,8 @@ function simulate() {
   // 1. flat stake
   let staked = 0, back = 0; const rows = [];
   for (const d of days) {
-    if (mode === "acca") {
-      const t = ticket(d, book);
+    if (mode === "acca" || stretch) {
+      const t = ticket(d, book, stretch);
       if (!t) { rows.push([d.date, "no priced picks", 0, 0]); continue; }
       const ret = t.lost ? 0 : stake * t.paid;
       staked += stake; back += ret;
@@ -296,7 +326,8 @@ function simulate() {
   $("flat").innerHTML = `
     <div class="result-line">Staked <b>${money(staked)}</b>, got back <b>${money(back)}</b>:
       <b class="${cls(profit)}">${signed(profit)}</b>${staked ? ` <span class="muted small">(${(100 * profit / staked).toFixed(1)}% ROI)</span>` : ""}</div>
-    <p class="note">${mode === "acca" ? `${money(stake)} on one ticket with all of the day's picks.` : `${money(stake)} on each pick as its own bet.`}</p>
+    <p class="note">${stretch ? `${money(stake)} on the stretch ticket: the day's picks plus the extra stretch legs.`
+      : mode === "acca" ? `${money(stake)} on one ticket with all of the day's picks.` : `${money(stake)} on each pick as its own bet.`}</p>
     <details><summary>Day by day</summary><table>
       <tr><th>Day</th><th>Bet</th><th>Staked</th><th>Returned</th><th>Profit</th></tr>
       ${rows.map(([d, b, s, r]) => `<tr><td>${fmtDate(d)}</td><td>${b}</td><td>${money(s)}</td><td>${money(r)}</td><td class="${cls(r - s)}">${signed(r - s)}</td></tr>`).join("")}
@@ -306,7 +337,7 @@ function simulate() {
   const restart = $("restart").checked;
   let bank = stake, invested = stake, busts = 0; const rr = [];
   for (const d of days) {
-    const t = ticket(d, book);
+    const t = ticket(d, book, stretch);
     if (!t) { rr.push([d.date, "no priced picks", bank, bank]); continue; }
     if (bank === 0) {
       if (!restart) { rr.push([d.date, "out (busted)", 0, 0]); continue; }
@@ -324,7 +355,7 @@ function simulate() {
   else headline = `Put in <b>${money(invested)}</b>, ended with <b>${money(bank)}</b>: <b class="${cls(rp)}">${signed(rp)}</b>`;
   // best run: most recent unbroken streak of landed tickets
   let streak = 0, mult = 1;
-  for (let i = days.length - 1; i >= 0; i--) { const t = ticket(days[i], book); if (!t) continue; if (t.lost) break; streak++; mult *= t.paid; }
+  for (let i = days.length - 1; i >= 0; i--) { const t = ticket(days[i], book, stretch); if (!t) continue; if (t.lost) break; streak++; mult *= t.paid; }
   $("roll").innerHTML = `
     <div class="result-line">${headline}</div>
     <p class="note">The whole balance goes onto each day's full ticket. One losing ticket wipes the balance${restart ? ", then a fresh " + money(stake) + " goes in" : ""}.
