@@ -292,7 +292,7 @@ function renderSport(sport, ids) {
 
 function render() {
   const days = renderSport(SPORT, {up: "upcoming", upTitle: "Upcoming & live", tiles: "tiles7", days: "days7",
-    empty: SPORT === "football" ? "No results yet." : `No ${SPORT} picks yet. They start with the next evening run.`});
+    empty: SPORT === "football" ? "No results yet." : `No ${({stats: "match stats", earlybird: "early bird"})[SPORT] || SPORT} picks yet. They start with the next evening run.`});
   $("tilesAll").innerHTML = days.length ? tiles(ofSport(SPORT), days) : "";
   simulate();
 }
