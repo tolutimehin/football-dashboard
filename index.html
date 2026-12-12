@@ -86,7 +86,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="corners.html" id="navCo">🚩 Corners (pilot)</a></nav>
+  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="stats.html" id="navCo">📊 Match stats (pilot)</a></nav>
   <header>
     <h1 id="title">⚽ Football picks</h1>
     <span class="muted small" id="updated">loading…</span>
@@ -150,20 +150,21 @@ const localKick = (d, t) => t ? new Date(`${d}T${t}:00Z`).toLocaleTimeString(und
 let PICKS = [];
 // one page per sport: index.html = football, basketball.html = the basketball pilot (same file, published twice)
 const SPORT = /basketball(\.html)?$/.test(location.pathname) ? "basketball"
-            : /corners(\.html)?$/.test(location.pathname) ? "corners" : "football";
+            : /(stats|corners)(\.html)?$/.test(location.pathname) ? "stats" : "football";
 if (SPORT === "basketball") {
   document.title = "Basketball picks (pilot)";
   $("title").textContent = "🏀 Basketball picks";
   $("pilotNote").hidden = false;
 }
-if (SPORT === "corners") {
-  document.title = "Corners picks (pilot)";
-  $("title").textContent = "🚩 Corners picks";
-  $("pilotNote").textContent = "Trial run since Dec 12: tracked here only, not posted to Telegram. One or two corner picks a day " +
-    "(total corners, a team's corners, or most corners) from the big leagues, graded on SofaScore's corner counts.";
+if (SPORT === "stats") {
+  document.title = "Match stats picks (pilot)";
+  $("title").textContent = "📊 Match stats picks";
+  $("pilotNote").textContent = "Trial run since Dec 12: tracked here only, not posted to Telegram. One to three picks a day on " +
+    "match stats (corners, cards, shots, shots on target, offsides, fouls, tackles, goal kicks, throw-ins) from the big leagues, " +
+    "graded on SofaScore's match stats.";
   $("pilotNote").hidden = false;
 }
-$({basketball: "navBb", corners: "navCo"}[SPORT] || "navFb").classList.add("on");
+$({basketball: "navBb", stats: "navCo"}[SPORT] || "navFb").classList.add("on");
 if (SPORT === "football") $("mode").insertAdjacentHTML("beforeend",
   '<option value="stretch">Stretch ticket (~3.0, test since Dec 12)</option>');
 
