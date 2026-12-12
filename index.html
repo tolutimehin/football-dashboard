@@ -245,11 +245,13 @@ function dayCard(day, collapsible = false) {
     const fd = (p.fd_odds ? `<div class="small muted">FD ${american(p.fd_odds)}</div>` : "") +
                (p.bv_odds ? `<div class="small muted">BV ${p.bv_odds.toFixed(2)}</div>` : "");
     const sc = p.score ? ` · <b>${esc(p.score)}</b>` : "";
+    // SofaScore match page (/event/<id> redirects to it): live score until the pick is graded, the full match after
+    const live = p.sofa_link ? ` · <a class="book" href="${esc(p.sofa_link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${p.status === "pending" ? "📺 Live score" : "SofaScore"}</a>` : "";
     const bv = p.bv_link ? ` · <a class="book" href="${esc(p.bv_link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Bovada</a>` : "";
     return `<div class="pick" onclick="this.classList.toggle('open')">
       <div class="icon">${ICON[p.status] || ""}</div>
       <div><div class="match">${match}</div>
-           <div class="small muted">${esc(p.pick)} · ${esc(p.league)} · ${localKick(p.date, p.kickoff_utc)}${sc}${bv}</div></div>
+           <div class="small muted">${esc(p.pick)} · ${esc(p.league)} · ${localKick(p.date, p.kickoff_utc)}${sc}${live}${bv}</div></div>
       <div class="odds">${p.odds.toFixed(2)}${fd}</div>
       <div class="why">${esc(p.rationale)}${p.confidence ? ` (confidence ${p.confidence}/10)` : ""}</div>
     </div>`;
