@@ -86,7 +86,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="stats.html" id="navCo">📊 Match stats (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a><a href="firsthalf.html" id="navFh">⏱️ 1st-half goals (pilot)</a><a href="four.html" id="navFo">🎯 4-odds (pilot)</a></nav>
+  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="stats.html" id="navCo">📊 Match stats (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a><a href="firsthalf.html" id="navFh">⏱️ 1st-half goals (pilot)</a><a href="four.html" id="navFo">🎯 4-odds (pilot)</a><a href="rebuild.html" id="navRb">🔁 Rebuild (pilot)</a></nav>
   <header>
     <h1 id="title">⚽ Football picks</h1>
     <span class="muted small" id="updated">loading…</span>
@@ -153,7 +153,16 @@ const SPORT = /basketball(\.html)?$/.test(location.pathname) ? "basketball"
             : /(stats|corners)(\.html)?$/.test(location.pathname) ? "stats"
             : /earlybird(\.html)?$/.test(location.pathname) ? "earlybird"
             : /firsthalf(\.html)?$/.test(location.pathname) ? "firsthalf"
-            : /four(\.html)?$/.test(location.pathname) ? "four" : "football";
+            : /four(\.html)?$/.test(location.pathname) ? "four"
+            : /rebuild(\.html)?$/.test(location.pathname) ? "rebuild" : "football";
+if (SPORT === "rebuild") {
+  document.title = "Rebuild batches (pilot)";
+  $("title").textContent = "🔁 Rebuild batches";
+  $("pilotNote").textContent = "Trial run since Dec 12: tracked here only, not posted to Telegram. Whenever any pick loses, " +
+    "the next results check (every 15 minutes) builds a fresh batch from games that haven't started yet, to learn faster. " +
+    "Up to 3 batches a day; each batch is its own ticket.";
+  $("pilotNote").hidden = false;
+}
 if (SPORT === "four") {
   document.title = "4-odds ticket (pilot)";
   $("title").textContent = "🎯 4-odds ticket";
@@ -188,7 +197,7 @@ if (SPORT === "stats") {
     "graded on SofaScore's match stats.";
   $("pilotNote").hidden = false;
 }
-$({basketball: "navBb", stats: "navCo", earlybird: "navEb", firsthalf: "navFh", four: "navFo"}[SPORT] || "navFb").classList.add("on");
+$({basketball: "navBb", stats: "navCo", earlybird: "navEb", firsthalf: "navFh", four: "navFo", rebuild: "navRb"}[SPORT] || "navFb").classList.add("on");
 if (SPORT === "football") $("mode").insertAdjacentHTML("beforeend",
   '<option value="stretch">Stretch ticket (~3.0, test since Dec 12)</option>');
 
@@ -197,9 +206,11 @@ const stretchLegs = date => PICKS.filter(p => p.date === date && (p.sport || "fo
 
 function byDay(picks) {
   const m = new Map();
-  for (const p of picks) { if (!m.has(p.date)) m.set(p.date, []); m.get(p.date).push(p); }
-  return [...m.entries()].map(([date, ps]) => ({date, picks: ps,
-    stretch: SPORT === "football" ? stretchLegs(date) : []}));
+  // rebuild batches: several tickets a day, one card each (batch = "YYYY-MM-DD#N")
+  const k = p => p.ticket === "rebuild" && p.batch ? p.batch : p.date;
+  for (const p of picks) { if (!m.has(k(p))) m.set(k(p), []); m.get(k(p)).push(p); }
+  return [...m.entries()].map(([key, ps]) => ({date: ps[0].ticket === "rebuild" && ps[0].batch ? ps[0].batch.split("#")[0] : ps[0].date, batch: ps[0].ticket === "rebuild" ? ps[0].batch : null, picks: ps,
+    stretch: SPORT === "football" ? stretchLegs(ps[0].date) : []}));
 }
 const settled = d => d.picks.every(p => p.status !== "pending");
 const settledAll = d => settled(d) && (d.stretch || []).every(p => p.status !== "pending");
@@ -267,7 +278,7 @@ function dayCard(day, collapsible = false) {
     rows += `<div class="stretch-h small"><span>Stretch ticket test: the picks above + ${day.stretch.length} more</span>${stBadge}</div>` +
             day.stretch.map(pickRow).join("");
   }
-  const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}</b>` +
+  const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}${day.batch ? ` · rebuild ${esc(day.batch.split("#")[1])}` : ""}</b>` +
                `${rec ? `<span class="rec ${recCls}">${rec}</span>` : ""}</span>${badge}`;
   if (!collapsible) return `<div class="day"><div class="day-h">${head}</div>${rows}</div>`;
   const key = day.key || day.date;
@@ -289,12 +300,12 @@ function tiles(picks, days) {
   ].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
 }
 
-const ofSport = s => s === "four" ? PICKS.filter(p => p.ticket === "four")
+const ofSport = s => s === "four" || s === "rebuild" ? PICKS.filter(p => p.ticket === s)
   : PICKS.filter(p => (p.sport || "football") === s && (p.ticket || "main") === "main");
 
 // one sport's upcoming cards + last-7 tiles + collapsible last-7 days
 function renderSport(sport, ids) {
-  const days = byDay(ofSport(sport)).map(d => ({...d, key: sport + ":" + d.date}));
+  const days = byDay(ofSport(sport)).map(d => ({...d, key: sport + ":" + (d.batch || d.date)}));
   const today = new Date().toLocaleDateString("en-CA");
   // upcoming = days not fully settled from today on (tonight's picks for tomorrow land here)
   const upcoming = days.filter(d => d.date >= today && !settled(d));
@@ -311,7 +322,7 @@ function renderSport(sport, ids) {
 
 function render() {
   const days = renderSport(SPORT, {up: "upcoming", upTitle: "Upcoming & live", tiles: "tiles7", days: "days7",
-    empty: SPORT === "football" ? "No results yet." : `No ${({stats: "match stats", earlybird: "early bird", firsthalf: "1st-half goals", four: "4-odds"})[SPORT] || SPORT} picks yet. They start with the next evening run.`});
+    empty: SPORT === "football" ? "No results yet." : `No ${({stats: "match stats", earlybird: "early bird", firsthalf: "1st-half goals", four: "4-odds", rebuild: "rebuild"})[SPORT] || SPORT} picks yet. ${SPORT === "rebuild" ? "The first batch is built after the next losing pick." : "They start with the next evening run."}`});
   $("tilesAll").innerHTML = days.length ? tiles(ofSport(SPORT), days) : "";
   simulate();
 }
