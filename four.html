@@ -86,7 +86,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="stats.html" id="navCo">📊 Match stats (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a><a href="four.html" id="navFo">🎯 4-odds (pilot)</a></nav>
+  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="stats.html" id="navCo">📊 Match stats (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a><a href="firsthalf.html" id="navFh">⏱️ 1st-half goals (pilot)</a><a href="four.html" id="navFo">🎯 4-odds (pilot)</a></nav>
   <header>
     <h1 id="title">⚽ Football picks</h1>
     <span class="muted small" id="updated">loading…</span>
@@ -152,12 +152,20 @@ let PICKS = [];
 const SPORT = /basketball(\.html)?$/.test(location.pathname) ? "basketball"
             : /(stats|corners)(\.html)?$/.test(location.pathname) ? "stats"
             : /earlybird(\.html)?$/.test(location.pathname) ? "earlybird"
+            : /firsthalf(\.html)?$/.test(location.pathname) ? "firsthalf"
             : /four(\.html)?$/.test(location.pathname) ? "four" : "football";
 if (SPORT === "four") {
   document.title = "4-odds ticket (pilot)";
   $("title").textContent = "🎯 4-odds ticket";
   $("pilotNote").textContent = "Trial run since Dec 12: tracked here only, not posted to Telegram. One ticket a day at 4.0 or more " +
     "combined, mixing any football markets (results, goals, match stats, overnight games). No other sports.";
+  $("pilotNote").hidden = false;
+}
+if (SPORT === "firsthalf") {
+  document.title = "1st-half goals (pilot)";
+  $("title").textContent = "⏱️ 1st-half goals";
+  $("pilotNote").textContent = "Trial run since Dec 12: tracked here only, not posted to Telegram. Picks on a goal before half-time " +
+    "(1st half over 0.5) in games where both teams' matches usually have one, combined into one ticket of at least 4.0 a day. Graded on the half-time score.";
   $("pilotNote").hidden = false;
 }
 if (SPORT === "earlybird") {
@@ -180,7 +188,7 @@ if (SPORT === "stats") {
     "graded on SofaScore's match stats.";
   $("pilotNote").hidden = false;
 }
-$({basketball: "navBb", stats: "navCo", earlybird: "navEb", four: "navFo"}[SPORT] || "navFb").classList.add("on");
+$({basketball: "navBb", stats: "navCo", earlybird: "navEb", firsthalf: "navFh", four: "navFo"}[SPORT] || "navFb").classList.add("on");
 if (SPORT === "football") $("mode").insertAdjacentHTML("beforeend",
   '<option value="stretch">Stretch ticket (~3.0, test since Dec 12)</option>');
 
@@ -301,7 +309,7 @@ function renderSport(sport, ids) {
 
 function render() {
   const days = renderSport(SPORT, {up: "upcoming", upTitle: "Upcoming & live", tiles: "tiles7", days: "days7",
-    empty: SPORT === "football" ? "No results yet." : `No ${({stats: "match stats", earlybird: "early bird", four: "4-odds"})[SPORT] || SPORT} picks yet. They start with the next evening run.`});
+    empty: SPORT === "football" ? "No results yet." : `No ${({stats: "match stats", earlybird: "early bird", firsthalf: "1st-half goals", four: "4-odds"})[SPORT] || SPORT} picks yet. They start with the next evening run.`});
   $("tilesAll").innerHTML = days.length ? tiles(ofSport(SPORT), days) : "";
   simulate();
 }
