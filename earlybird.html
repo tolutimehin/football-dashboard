@@ -159,7 +159,8 @@ if (SPORT === "rebuild") {
   document.title = "Rebuild batches (pilot)";
   $("title").textContent = "🔁 Rebuild batches";
   $("pilotNote").textContent = "Trial run since Dec 12: tracked here only, not posted to Telegram. Whenever any pick loses, " +
-    "the next results check (every 15 minutes) builds a fresh batch from games that haven't started yet, to learn faster. " +
+    "the next results check (every 15 minutes) builds a fresh batch of the same kind (a football loss gets a football batch, " +
+    "a 1st-half loss a 1st-half batch) from games later that same day, before midnight Eastern, to learn faster. " +
     "Each batch is its own ticket, and there's no daily limit.";
   $("pilotNote").hidden = false;
 }
@@ -278,7 +279,7 @@ function dayCard(day, collapsible = false) {
     rows += `<div class="stretch-h small"><span>Stretch ticket test: the picks above + ${day.stretch.length} more</span>${stBadge}</div>` +
             day.stretch.map(pickRow).join("");
   }
-  const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}${day.batch ? ` · rebuild ${esc(day.batch.split("#")[1])}` : ""}</b>` +
+  const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}${day.batch ? ` · rebuild ${esc(day.batch.split("#")[1])} · ${({football: "football", firsthalf: "1st-half goals", stats: "match stats", basketball: "basketball"})[day.picks[0].sport] || esc(day.picks[0].sport)}` : ""}</b>` +
                `${rec ? `<span class="rec ${recCls}">${rec}</span>` : ""}</span>${badge}`;
   if (!collapsible) return `<div class="day"><div class="day-h">${head}</div>${rows}</div>`;
   const key = day.key || day.date;
