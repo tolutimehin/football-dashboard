@@ -86,7 +86,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="stats.html" id="navCo">📊 Match stats (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a></nav>
+  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="stats.html" id="navCo">📊 Match stats (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a><a href="four.html" id="navFo">🎯 4-odds (pilot)</a></nav>
   <header>
     <h1 id="title">⚽ Football picks</h1>
     <span class="muted small" id="updated">loading…</span>
@@ -151,7 +151,15 @@ let PICKS = [];
 // one page per sport: index.html = football, basketball.html = the basketball pilot (same file, published twice)
 const SPORT = /basketball(\.html)?$/.test(location.pathname) ? "basketball"
             : /(stats|corners)(\.html)?$/.test(location.pathname) ? "stats"
-            : /earlybird(\.html)?$/.test(location.pathname) ? "earlybird" : "football";
+            : /earlybird(\.html)?$/.test(location.pathname) ? "earlybird"
+            : /four(\.html)?$/.test(location.pathname) ? "four" : "football";
+if (SPORT === "four") {
+  document.title = "4-odds ticket (pilot)";
+  $("title").textContent = "🎯 4-odds ticket";
+  $("pilotNote").textContent = "Trial run since Dec 12: tracked here only, not posted to Telegram. One ticket a day at about 4.0 " +
+    "combined, mixing any football markets (results, goals, match stats, overnight games). No other sports.";
+  $("pilotNote").hidden = false;
+}
 if (SPORT === "earlybird") {
   document.title = "Early bird picks (pilot)";
   $("title").textContent = "🌅 Early bird picks";
@@ -172,7 +180,7 @@ if (SPORT === "stats") {
     "graded on SofaScore's match stats.";
   $("pilotNote").hidden = false;
 }
-$({basketball: "navBb", stats: "navCo", earlybird: "navEb"}[SPORT] || "navFb").classList.add("on");
+$({basketball: "navBb", stats: "navCo", earlybird: "navEb", four: "navFo"}[SPORT] || "navFb").classList.add("on");
 if (SPORT === "football") $("mode").insertAdjacentHTML("beforeend",
   '<option value="stretch">Stretch ticket (~3.0, test since Dec 12)</option>');
 
@@ -183,7 +191,7 @@ function byDay(picks) {
   const m = new Map();
   for (const p of picks) { if (!m.has(p.date)) m.set(p.date, []); m.get(p.date).push(p); }
   return [...m.entries()].map(([date, ps]) => ({date, picks: ps,
-    stretch: (ps[0].sport || "football") === "football" ? stretchLegs(date) : []}));
+    stretch: SPORT === "football" ? stretchLegs(date) : []}));
 }
 const settled = d => d.picks.every(p => p.status !== "pending");
 const settledAll = d => settled(d) && (d.stretch || []).every(p => p.status !== "pending");
@@ -271,7 +279,8 @@ function tiles(picks, days) {
   ].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
 }
 
-const ofSport = s => PICKS.filter(p => (p.sport || "football") === s && (p.ticket || "main") === "main");
+const ofSport = s => s === "four" ? PICKS.filter(p => p.ticket === "four")
+  : PICKS.filter(p => (p.sport || "football") === s && (p.ticket || "main") === "main");
 
 // one sport's upcoming cards + last-7 tiles + collapsible last-7 days
 function renderSport(sport, ids) {
@@ -292,7 +301,7 @@ function renderSport(sport, ids) {
 
 function render() {
   const days = renderSport(SPORT, {up: "upcoming", upTitle: "Upcoming & live", tiles: "tiles7", days: "days7",
-    empty: SPORT === "football" ? "No results yet." : `No ${({stats: "match stats", earlybird: "early bird"})[SPORT] || SPORT} picks yet. They start with the next evening run.`});
+    empty: SPORT === "football" ? "No results yet." : `No ${({stats: "match stats", earlybird: "early bird", four: "4-odds"})[SPORT] || SPORT} picks yet. They start with the next evening run.`});
   $("tilesAll").innerHTML = days.length ? tiles(ofSport(SPORT), days) : "";
   simulate();
 }
