@@ -86,7 +86,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="stats.html" id="navCo">📊 Match stats (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a><a href="firsthalf.html" id="navFh">⏱️ 1st-half goals (pilot)</a><a href="four.html" id="navFo">🎯 4-odds (pilot)</a><a href="rebuild.html" id="navRb">🔁 Rebuild (pilot)</a></nav>
+  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a><a href="four.html" id="navFo">🎯 4-odds (pilot)</a><a href="rebuild.html" id="navRb">🔁 Rebuild (pilot)</a></nav>
   <header>
     <h1 id="title">⚽ Football picks</h1>
     <span class="muted small" id="updated">loading…</span>
@@ -199,11 +199,9 @@ if (SPORT === "stats") {
   $("pilotNote").hidden = false;
 }
 $({basketball: "navBb", stats: "navCo", earlybird: "navEb", firsthalf: "navFh", four: "navFo", rebuild: "navRb"}[SPORT] || "navFb").classList.add("on");
-if (SPORT === "football") $("mode").insertAdjacentHTML("beforeend",
-  '<option value="stretch">Stretch ticket (~3.0, test since Dec 12)</option>');
 
 // stretch legs: extra football picks that, with the day's main picks, make a quiet ~3.0 ticket
-const stretchLegs = date => PICKS.filter(p => p.date === date && (p.sport || "football") === "football" && p.ticket === "stretch");
+const stretchLegs = date => [];  // stretch ticket retired 2026-12-17 (Tomi: "Just remove them"): no longer shown
 
 function byDay(picks) {
   const m = new Map();
