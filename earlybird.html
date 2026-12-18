@@ -86,7 +86,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a><a href="four.html" id="navFo">🎯 4-odds (pilot)</a><a href="rebuild.html" id="navRb">🔁 Rebuild (pilot)</a></nav>
+  <nav><a href="./" id="navFb">⚽ Football</a><a href="basketball.html" id="navBb">🏀 Basketball (pilot)</a><a href="earlybird.html" id="navEb">🌅 Early bird (pilot)</a><a href="four.html" id="navFo">🎯 4-odds (pilot)</a><a href="hundred.html" id="navHu">💯 100-odds (pilot)</a><a href="cards.html" id="navCa">🟨 Cards (pilot)</a><a href="rebuild.html" id="navRb">🔁 Rebuild (pilot)</a></nav>
   <header>
     <h1 id="title">⚽ Football picks</h1>
     <span class="muted small" id="updated">loading…</span>
@@ -154,6 +154,8 @@ const SPORT = /basketball(\.html)?$/.test(location.pathname) ? "basketball"
             : /earlybird(\.html)?$/.test(location.pathname) ? "earlybird"
             : /firsthalf(\.html)?$/.test(location.pathname) ? "firsthalf"
             : /four(\.html)?$/.test(location.pathname) ? "four"
+            : /hundred(\.html)?$/.test(location.pathname) ? "hundred"
+            : /cards(\.html)?$/.test(location.pathname) ? "cards"
             : /rebuild(\.html)?$/.test(location.pathname) ? "rebuild" : "football";
 if (SPORT === "rebuild") {
   document.title = "Rebuild batches (pilot)";
@@ -169,6 +171,20 @@ if (SPORT === "four") {
   $("title").textContent = "🎯 4-odds ticket";
   $("pilotNote").textContent = "Trial run since Dec 12: tracked here only, not posted to Telegram. One ticket a day at 4.0 or more " +
     "combined, mixing any football markets (results, goals, match stats, overnight games). No other sports.";
+  $("pilotNote").hidden = false;
+}
+if (SPORT === "hundred") {
+  document.title = "100-odds ticket (pilot)";
+  $("title").textContent = "💯 100-odds ticket";
+  $("pilotNote").textContent = "Trial run since Dec 19: tracked here only, not posted to Telegram. One long ticket a day at 100 or more " +
+    "combined, built from the strongest football picks of the day (any market, one leg per game). It will lose most days; the test is whether it lands often enough to pay.";
+  $("pilotNote").hidden = false;
+}
+if (SPORT === "cards") {
+  document.title = "Cards picks (pilot)";
+  $("title").textContent = "🟨 Cards picks";
+  $("pilotNote").textContent = "Trial run since Dec 19: tracked here only, not posted to Telegram. One ticket a day at 2.0 or more on " +
+    "card markets (total bookings, team bookings, both teams carded), only in games with a card-happy referee who usually books both teams. Graded on SofaScore's card count.";
   $("pilotNote").hidden = false;
 }
 if (SPORT === "firsthalf") {
@@ -198,7 +214,7 @@ if (SPORT === "stats") {
     "graded on SofaScore's match stats.";
   $("pilotNote").hidden = false;
 }
-$({basketball: "navBb", stats: "navCo", earlybird: "navEb", firsthalf: "navFh", four: "navFo", rebuild: "navRb"}[SPORT] || "navFb").classList.add("on");
+$({basketball: "navBb", stats: "navCo", earlybird: "navEb", firsthalf: "navFh", four: "navFo", hundred: "navHu", cards: "navCa", rebuild: "navRb"}[SPORT] || "navFb").classList.add("on");
 
 // stretch legs: extra football picks that, with the day's main picks, make a quiet ~3.0 ticket
 const stretchLegs = date => [];  // stretch ticket retired 2026-12-17 (Tomi: "Just remove them"): no longer shown
@@ -277,7 +293,7 @@ function dayCard(day, collapsible = false) {
     rows += `<div class="stretch-h small"><span>Stretch ticket test: the picks above + ${day.stretch.length} more</span>${stBadge}</div>` +
             day.stretch.map(pickRow).join("");
   }
-  const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}${day.batch ? ` · rebuild ${esc(day.batch.split("#")[1])} · for ${({football: "main football", earlybird: "early bird", stretch: "stretch", four: "4-odds", firsthalf: "1st-half goals", stats: "match stats", basketball: "basketball"})[day.picks[0].rb_for] || "football"}` : ""}</b>` +
+  const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}${day.batch ? ` · rebuild ${esc(day.batch.split("#")[1])} · for ${({football: "main football", earlybird: "early bird", stretch: "stretch", four: "4-odds", firsthalf: "1st-half goals", stats: "match stats", cards: "cards", basketball: "basketball"})[day.picks[0].rb_for] || "football"}` : ""}</b>` +
                `${rec ? `<span class="rec ${recCls}">${rec}</span>` : ""}</span>${badge}`;
   if (!collapsible) return `<div class="day"><div class="day-h">${head}</div>${rows}</div>`;
   const key = day.key || day.date;
@@ -299,7 +315,7 @@ function tiles(picks, days) {
   ].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
 }
 
-const ofSport = s => s === "four" || s === "rebuild" ? PICKS.filter(p => p.ticket === s)
+const ofSport = s => s === "four" || s === "hundred" || s === "rebuild" ? PICKS.filter(p => p.ticket === s)
   : PICKS.filter(p => (p.sport || "football") === s && (p.ticket || "main") === "main");
 
 // one sport's upcoming cards + last-7 tiles + collapsible last-7 days
@@ -321,7 +337,7 @@ function renderSport(sport, ids) {
 
 function render() {
   const days = renderSport(SPORT, {up: "upcoming", upTitle: "Upcoming & live", tiles: "tiles7", days: "days7",
-    empty: SPORT === "football" ? "No results yet." : `No ${({stats: "match stats", earlybird: "early bird", firsthalf: "1st-half goals", four: "4-odds", rebuild: "rebuild"})[SPORT] || SPORT} picks yet. ${SPORT === "rebuild" ? "The first batch is built after the next losing pick." : "They start with the next evening run."}`});
+    empty: SPORT === "football" ? "No results yet." : `No ${({stats: "match stats", earlybird: "early bird", firsthalf: "1st-half goals", four: "4-odds", hundred: "100-odds", cards: "cards", rebuild: "rebuild"})[SPORT] || SPORT} picks yet. ${SPORT === "rebuild" ? "The first batch is built after the next losing pick." : "They start with the next evening run."}`});
   $("tilesAll").innerHTML = days.length ? tiles(ofSport(SPORT), days) : "";
   simulate();
 }
