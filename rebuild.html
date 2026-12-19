@@ -110,7 +110,7 @@
         <select id="book"><option value="sb">SportyBet</option><option value="fd">FanDuel (priced picks only)</option><option value="bv">Bovada (priced picks only)</option></select>
       </label>
       <label>Daily bet
-        <select id="mode"><option value="acca">All picks on one ticket</option><option value="singles">Each pick separately</option></select>
+        <select id="mode"><option value="acca">All picks on one ticket</option><option value="singles">Each pick separately</option><option value="stretch">Stretched tickets only</option></select>
       </label>
     </div>
     <p class="note" id="range"></p>
@@ -216,18 +216,19 @@ if (SPORT === "stats") {
 }
 $({basketball: "navBb", stats: "navCo", earlybird: "navEb", firsthalf: "navFh", four: "navFo", hundred: "navHu", cards: "navCa", rebuild: "navRb"}[SPORT] || "navFb").classList.add("on");
 
-// stretch legs: extra football picks that, with the day's main picks, make a quiet ~3.0 ticket
-const stretchLegs = date => [];  // stretch ticket retired 2026-12-17 (Tomi: "Just remove them"): no longer shown
+// Stretched legs (tag `stretched`: forced to reach a product's minimum) are their own ticket, kept apart from the
+// product's clean ticket (Tomi 2026-12-19: "whenever you do a stretch, please isolate it"). day.picks = clean legs,
+// day.stretch = stretched legs.
 
 function byDay(picks) {
   const m = new Map();
   // rebuild batches: several tickets a day, one card each (batch = "YYYY-MM-DD#N")
   const k = p => p.ticket === "rebuild" && p.batch ? p.batch : p.date;
   for (const p of picks) { if (!m.has(k(p))) m.set(k(p), []); m.get(k(p)).push(p); }
-  return [...m.entries()].map(([key, ps]) => ({date: ps[0].ticket === "rebuild" && ps[0].batch ? ps[0].batch.split("#")[0] : ps[0].date, batch: ps[0].ticket === "rebuild" ? ps[0].batch : null, picks: ps,
-    stretch: SPORT === "football" ? stretchLegs(ps[0].date) : []}));
+  return [...m.entries()].map(([key, ps]) => ({date: ps[0].ticket === "rebuild" && ps[0].batch ? ps[0].batch.split("#")[0] : ps[0].date, batch: ps[0].ticket === "rebuild" ? ps[0].batch : null,
+    picks: ps.filter(p => !p.stretched), stretch: ps.filter(p => p.stretched)}));
 }
-const settled = d => d.picks.every(p => p.status !== "pending");
+const settled = d => d.picks.concat(d.stretch || []).every(p => p.status !== "pending");
 const settledAll = d => settled(d) && (d.stretch || []).every(p => p.status !== "pending");
 
 // one day's ticket at a book: legs used, combined odds, outcome
@@ -235,7 +236,7 @@ const bookOdds = (p, book) => ({sb: p.odds, fd: p.fd_odds, bv: p.bv_odds})[book]
 
 function ticket(day, book, stretch = false) {
   if (stretch && !day.stretch.length) return null;
-  const legs = (stretch ? day.picks.concat(day.stretch) : day.picks).filter(p => bookOdds(p, book));
+  const legs = (stretch ? day.stretch : day.picks).filter(p => bookOdds(p, book));
   if (!legs.length) return null;
   const price = p => bookOdds(p, book);
   const lost = legs.some(p => p.status === "lost");
@@ -258,6 +259,7 @@ function dayCard(day, collapsible = false) {
   let badge;
   if (!settled(day) && !graded) badge = `<span class="badge b-pending">upcoming · ticket @${t ? t.odds.toFixed(2) : "–"}${bv}</span>`;
   else if (!settled(day)) badge = `<span class="badge b-pending">in progress · ticket @${t ? t.odds.toFixed(2) : "–"}${bv}</span>`;
+  else if (!t) badge = `<span class="badge b-pending">no clean ticket</span>`;
   else if (t && !t.lost) badge = `<span class="badge b-won">ticket won @${t.paid.toFixed(2)}${bv}</span>`;
   else badge = `<span class="badge b-lost">ticket lost</span>`;
   // record in the header, e.g. "4W-0L", "3W-1L · 1V", "2W-0L · 2 to play"
@@ -282,18 +284,18 @@ function dayCard(day, collapsible = false) {
       <div class="why">${esc(p.rationale)}${p.confidence ? ` (confidence ${p.confidence}/10)` : ""}</div>
     </div>`;
   };
-  let rows = day.picks.map(pickRow).join("");
-  // stretch ticket (football only): the main picks + 1-2 extra legs, aiming for about 3.0 combined
+  let rows = day.picks.map(pickRow).join("") || (day.stretch.length ? `<p class="small muted">Every leg tonight was stretched: see the separate ticket below.</p>` : "");
+  // stretched legs: their own separate ticket
   const st = ticket(day, "sb", true);
   if (st) {
     const done = settledAll(day);
     const stBadge = st.lost ? `<span class="badge b-lost">lost</span>`
       : done ? `<span class="badge b-won">won @${st.paid.toFixed(2)}</span>`
       : `<span class="badge b-pending">@${st.odds.toFixed(2)}</span>`;
-    rows += `<div class="stretch-h small"><span>Stretch ticket test: the picks above + ${day.stretch.length} more</span>${stBadge}</div>` +
+    rows += `<div class="stretch-h small"><span>Stretched ticket (separate): ${day.stretch.length} forced leg${day.stretch.length > 1 ? "s" : ""}, not part of the ticket above</span>${stBadge}</div>` +
             day.stretch.map(pickRow).join("");
   }
-  const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}${day.batch ? ` · rebuild ${esc(day.batch.split("#")[1])} · for ${({football: "main football", earlybird: "early bird", stretch: "stretch", four: "4-odds", firsthalf: "1st-half goals", stats: "match stats", cards: "cards", basketball: "basketball"})[day.picks[0].rb_for] || "football"}` : ""}</b>` +
+  const head = `<span class="left">${collapsible ? `<span class="chev">▸</span>` : ""}<b>${fmtDate(day.date)}${day.batch ? ` · rebuild ${esc(day.batch.split("#")[1])} · for ${({football: "main football", earlybird: "early bird", stretch: "stretch", four: "4-odds", firsthalf: "1st-half goals", stats: "match stats", cards: "cards", basketball: "basketball"})[(day.picks[0] || day.stretch[0]).rb_for] || "football"}` : ""}</b>` +
                `${rec ? `<span class="rec ${recCls}">${rec}</span>` : ""}</span>${badge}`;
   if (!collapsible) return `<div class="day"><div class="day-h">${head}</div>${rows}</div>`;
   const key = day.key || day.date;
@@ -380,7 +382,7 @@ function simulate() {
   $("flat").innerHTML = `
     <div class="result-line">Staked <b>${money(staked)}</b>, got back <b>${money(back)}</b>:
       <b class="${cls(profit)}">${signed(profit)}</b>${staked ? ` <span class="muted small">(${(100 * profit / staked).toFixed(1)}% ROI)</span>` : ""}</div>
-    <p class="note">${stretch ? `${money(stake)} on the stretch ticket: the day's picks plus the extra stretch legs.`
+    <p class="note">${stretch ? `${money(stake)} on each day's separate stretched ticket (forced legs only).`
       : mode === "acca" ? `${money(stake)} on one ticket with all of the day's picks.` : `${money(stake)} on each pick as its own bet.`}</p>
     <details><summary>Day by day</summary><table>
       <tr><th>Day</th><th>Bet</th><th>Staked</th><th>Returned</th><th>Profit</th></tr>
